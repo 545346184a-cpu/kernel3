@@ -53,18 +53,16 @@ jobs:
       working-directory: kernel_workspace
       run: |
         export PATH="$GITHUB_WORKSPACE/clang/bin:$PATH"
-        export ARCH=arm64
-        export CROSS_COMPILE=aarch64-linux-gnu-
-        export CC=clang
-
-        # 【修复点1】：生成基础配置时，强制携带 CC=clang 编译器参数
-        make O=out CC=clang CROSS_COMPILE=aarch64-linux-gnu- vendor/lahaina-qgki_defconfig
         
-        # 【修复点2】：静默应用所有配置，遇到新选项自动全选默认，防止 CI 流程卡死等待回车
-        make O=out CC=clang CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+        # 【关键修复点】：定义终极严苛的纯 LLVM 编译环境变量，彻底封杀 GCC 混用
+        MAKE_ARGS="O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi-"
         
-        # 开始正式多线程编译
-        make -j$(nproc) O=out CC=clang CROSS_COMPILE=aarch64-linux-gnu-
+        # 使用统一参数生成配置
+        make $MAKE_ARGS vendor/lahaina-qgki_defconfig
+        make $MAKE_ARGS olddefconfig
+        
+        # 使用统一参数正式开启多核编译
+        make -j$(nproc) $MAKE_ARGS
 
     - name: Package Kernel
       run: |
